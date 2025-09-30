@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EduKimia: Tabel Periodik & Kuis</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f9ff; /* Light blue fallback */
+            background-image: linear-gradient(to bottom right, #e0f2fe, #f0f9ff);
+        }
+        .periodic-table-grid {
+            display: grid;
+            grid-template-columns: repeat(18, minmax(0, 1fr));
+            gap: 5px;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        .element-card {
+            grid-column-start: var(--col);
+            grid-row-start: var(--row);
+            transition: transform 0.2s, box-shadow 0.2s;
+            aspect-ratio: 1 / 1; /* Membuat kotak menjadi persegi sempurna */
+        }
+        .element-card:hover {
+            transform: scale(1.15);
+            z-index: 10;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+        /* New Color Palette for Categories */
+        .alkali-metal { background-color: #f43f5e; color: white; } /* Rose 500 */
+        .alkaline-earth-metal { background-color: #f97316; color: white; } /* Orange 500 */
+        .lanthanide { background-color: #f59e0b; color: white; } /* Amber 500 */
+        .actinide { background-color: #eab308; color: #44403c; } /* Yellow 500 */
+        .transition-metal { background-color: #10b981; color: white; } /* Emerald 500 */
+        .post-transition-metal { background-color: #06b6d4; color: white; } /* Cyan 500 */
+        .metalloid { background-color: #0ea5e9; color: white; } /* Sky 500 */
+        .reactive-nonmetal { background-color: #6366f1; color: white; } /* Indigo 500 */
+        .noble-gas { background-color: #8b5cf6; color: white; } /* Violet 500 */
+        .unknown { background-color: #64748b; color: white; } /* Slate 500 */
+
+        .hidden-view { display: none; }
+
+        #timer-bar {
+            transition: width 0.1s linear;
+        }
+    </style>
+</head>
+<body class="text-gray-800">
+
+    <!-- Kontainer utama aplikasi -->
+    <div id="app-container" class="min-h-screen p-4 sm:p-6 md:p-8">
+
+        <!-- Tampilan Login -->
+        <div id="login-view">
+            <div class="max-w-md mx-auto mt-20 bg-white p-8 rounded-xl shadow-lg">
+                <div class="text-center mb-8">
+                    <h1 class="text-3xl font-bold text-cyan-600">EduKimia</h1>
+                    <p class="text-gray-500">Selamat datang! Silakan masuk.</p>
+                </div>
+                <form id="login-form">
+                    <div class="mb-4">
+                        <label for="username" class="block text-sm font-medium text-gray-700 mb-1">Nama Pengguna</label>
+                        <input type="text" id="username" name="username" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-cyan-500 focus:border-cyan-500" required>
+                    </div>
+                    <div class="mb-4">
+                        <label for="password" class="block text-sm font-medium text-gray-700 mb-1">Password</label>
+                        <input type="password" id="password" name="password" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-cyan-500 focus:border-cyan-500" required>
+                    </div>
+                    <div class="mb-6">
+                        <label for="role" class="block text-sm font-medium text-gray-700 mb-1">Peran</label>
+                        <select id="role" name="role" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-cyan-500 focus:border-cyan-500">
+                            <option value="student">Siswa</option>
+                            <option value="teacher">Guru</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="w-full bg-cyan-600 text-white font-bold py-3 px-4 rounded-lg hover:bg-cyan-700 transition duration-300 shadow-sm hover:shadow-md">Masuk</button>
+                    <p id="login-error" class="text-red-500 text-sm mt-3 text-center"></p>
+                </form>
+            </div>
+        </div>
+
+        <!-- Tampilan Siswa -->
+        <div id="student-view" class="hidden-view">
+            <header class="flex justify-between items-center mb-6">
+                <div>
+                    <h1 class="text-3xl font-bold">Halo, <span id="student-name"></span>!</h1>
+                    <p class="text-gray-500">Pilih aktivitas belajar Anda hari ini.</p>
+                </div>
+                <button id="logout-student" class="bg-rose-500 text-white font-semibold py-2 px-4 rounded-lg hover:bg-rose-600 transition shadow-sm hover:shadow-md">Keluar</button>
+            </header>
+
+            <div id="student-menu" class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                 <div class="bg-white p-6 rounded-xl shadow-lg hover:shadow-2xl transition-shadow cursor-pointer" onclick="showView('periodic-table-container')">
+                    <h2 class="text-2xl font-bold text-cyan-600 mb-2">Tabel Periodik</h2>
+                    <p>Jelajahi unsur-unsur kimia secara interaktif.</p>
+                </div>
+                <div class="bg-white p-6 rounded-xl shadow-lg hover:shadow-2xl transition-shadow cursor-pointer" onclick="showView('quiz-container')">
+                    <h2 class="text-2xl font-bold text-emerald-600 mb-2">Kuis Kimia</h2>
+                    <p>Uji pemahamanmu tentang tabel periodik.</p>
+                </div>
+            </div>
+
+            <!-- Kontainer Tabel Periodik -->
+            <div id="periodic-table-container" class="hidden-view mt-8">
+                 <button onclick="showView('student-menu')" class="mb-4 bg-slate-500 text-white font-semibold py-2 px-4 rounded-lg hover:bg-slate-600 transition shadow-sm hover:shadow-md">← Kembali ke Menu</button>
+                <h2 class="text-2xl font-bold text-center mb-4">Tabel Periodik Unsur</h2>
+                <div id="main-table" class="periodic-table-grid"></div>
+                <div class="my-4 text-center text-gray-500">* Lantanida</div>
+                <div id="lanthanide-series" class="periodic-table-grid"></div>
+                <div class="my-4 text-center text-gray-500">** Aktinida</div>
+                <div id="actinide-series" class="periodic-table-grid"></div>
+                <div id="periodic-table-legend" class="mt-8 max-w-4xl mx-auto flex flex-wrap justify-center gap-4 text-xs"></div>
+            </div>
+
+            <!-- Kontainer Kuis -->
+            <div id="quiz-container" class="hidden-view mt-8 max-w-2xl mx-auto">
+                <div id="quiz-start-screen" class="bg-white p-8 rounded-xl shadow-lg text-center">
+                    <h2 class="text-3xl font-bold text-emerald-600 mb-4">Siap untuk Kuis?</h2>
+                    <p class="text-gray-600 mb-6">Anda akan menjawab 10 pertanyaan acak. Setiap pertanyaan memiliki batas waktu 15 detik. Skor tertinggi Anda akan disimpan.</p>
+                    <button onclick="beginQuiz()" class="bg-emerald-600 text-white font-bold py-3 px-8 rounded-lg hover:bg-emerald-700 transition-colors shadow-lg hover:shadow-xl text-lg">Mulai Kuis!</button>
+                </div>
+
+                <div id="quiz-content" class="hidden-view bg-white p-8 rounded-xl shadow-lg">
+                    <div class="flex justify-between items-center mb-4">
+                        <div>
+                            <h2 class="text-2xl font-bold">Kuis Kimia</h2>
+                            <p class="text-sm text-gray-500">Soal <span id="question-number"></span> dari 10</p>
+                        </div>
+                        <div id="timer-display" class="text-lg font-bold text-cyan-600"></div>
+                    </div>
+                    <div class="w-full bg-gray-200 rounded-full h-2.5 mb-6">
+                        <div id="timer-bar" class="bg-cyan-600 h-2.5 rounded-full"></div>
+                    </div>
+                    <p id="question-text" class="text-xl mb-6"></p>
+                    <div id="options-container" class="grid grid-cols-1 gap-4"></div>
+                </div>
+
+                <div id="quiz-result" class="hidden-view text-center bg-white p-8 rounded-xl shadow-lg">
+                    <h2 class="text-3xl font-bold text-cyan-600 mb-2">Kuis Selesai!</h2>
+                    <p id="quiz-result-details" class="text-lg text-gray-600 mb-4"></p>
+                    <p class="text-xl mb-2">Skor Akhir Anda:</p>
+                    <p id="final-score" class="text-5xl font-bold mb-6"></p>
+                    <button onclick="showView('student-menu'); resetQuizView();" class="bg-cyan-600 text-white font-bold py-3 px-6 rounded-lg hover:bg-cyan-700 transition">Kembali ke Menu</button>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Tampilan Guru -->
+        <div id="teacher-view" class="hidden-view">
+            <header class="flex justify-between items-center mb-6">
+                 <div>
+                    <h1 class="text-3xl font-bold">Papan Peringkat Kuis</h1>
+                    <p class="text-gray-500">Skor tertinggi yang diraih oleh setiap siswa.</p>
+                </div>
+                <button id="logout-teacher" class="bg-rose-500 text-white font-semibold py-2 px-4 rounded-lg hover:bg-rose-600 transition shadow-sm hover:shadow-md">Keluar</button>
+            </header>
+            <div class="bg-white p-6 rounded-xl shadow-lg">
+                <table class="w-full text-left">
+                    <thead class="bg-gray-100">
+                        <tr>
+                            <th class="p-4 font-bold">Peringkat</th>
+                            <th class="p-4 font-bold">Nama Siswa</th>
+                            <th class="p-4 font-bold">Skor Tertinggi</th>
+                        </tr>
+                    </thead>
+                    <tbody id="leaderboard-body"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Detail Unsur -->
+    <div id="element-modal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50" style="display: none;">
+        <div class="bg-white rounded-xl shadow-2xl p-8 max-w-sm w-full relative">
+            <button id="close-modal" class="absolute top-4 right-4 text-gray-500 hover:text-gray-800 text-2xl font-bold">&times;</button>
+            <div id="modal-content"></div>
+        </div>
+    </div>
+
+    <script>
+        // --- DATA APLIKASI ---
+        const elementCategories = {
+            "alkali-metal": "Logam Alkali", "alkaline-earth-metal": "Logam Alkali Tanah", "lanthanide": "Lantanida", "actinide": "Aktinida",
+            "transition-metal": "Logam Transisi", "post-transition-metal": "Logam Pasca-Transisi", "metalloid": "Metaloid",
+            "reactive-nonmetal": "Nonlogam Reaktif", "noble-gas": "Gas Mulia", "unknown": "Belum Diketahui"
+        };
+        const periodicTableData = [
+            {"atomicNumber":1,"symbol":"H","name":"Hidrogen","atomicMass":1.008,"group":1,"period":1,"category":"reactive-nonmetal","uses":"Bahan bakar roket, produksi amonia."},
+            {"atomicNumber":2,"symbol":"He","name":"Helium","atomicMass":4.0026,"group":18,"period":1,"category":"noble-gas","uses":"Pengisi balon, pendingin superkonduktor."},
+            {"atomicNumber":3,"symbol":"Li","name":"Litium","atomicMass":6.94,"group":1,"period":2,"category":"alkali-metal","uses":"Baterai, paduan logam ringan."},
+            {"atomicNumber":4,"symbol":"Be","name":"Berilium","atomicMass":9.0122,"group":2,"period":2,"category":"alkaline-earth-metal","uses":"Paduan logam industri luar angkasa."},
+            {"atomicNumber":5,"symbol":"B","name":"Boron","atomicMass":10.81,"group":13,"period":2,"category":"metalloid","uses":"Industri kaca, semikonduktor."},
+            {"atomicNumber":6,"symbol":"C","name":"Karbon","atomicMass":12.011,"group":14,"period":2,"category":"reactive-nonmetal","uses":"Dasar kehidupan organik, bahan bakar."},
+            {"atomicNumber":7,"symbol":"N","name":"Nitrogen","atomicMass":14.007,"group":15,"period":2,"category":"reactive-nonmetal","uses":"Komponen atmosfer, pupuk, pendingin."},
+            {"atomicNumber":8,"symbol":"O","name":"Oksigen","atomicMass":15.999,"group":16,"period":2,"category":"reactive-nonmetal","uses":"Pernapasan, pembakaran, pengolahan baja."},
+            {"atomicNumber":9,"symbol":"F","name":"Fluorin","atomicMass":18.998,"group":17,"period":2,"category":"reactive-nonmetal","uses":"Pasta gigi, pendingin, teflon."},
+            {"atomicNumber":10,"symbol":"Ne","name":"Neon","atomicMass":20.18,"group":18,"period":2,"category":"noble-gas","uses":"Lampu neon, papan iklan."},
+            {"atomicNumber":11,"symbol":"Na","name":"Natrium","atomicMass":22.99,"group":1,"period":3,"category":"alkali-metal","uses":"Garam dapur, lampu jalan."},
+            {"atomicNumber":12,"symbol":"Mg","name":"Magnesium","atomicMass":24.305,"group":2,"period":3,"category":"alkaline-earth-metal","uses":"Paduan logam ringan, kembang api."},
+            {"atomicNumber":13,"symbol":"Al","name":"Aluminium","atomicMass":26.982,"group":13,"period":3,"category":"post-transition-metal","uses":"Peralatan masak, kaleng, komponen pesawat."},
+            {"atomicNumber":14,"symbol":"Si","name":"Silikon","atomicMass":28.085,"group":14,"period":3,"category":"metalloid","uses":"Chip komputer, kaca, silikon."},
+            {"atomicNumber":15,"symbol":"P","name":"Fosfor","atomicMass":30.974,"group":15,"period":3,"category":"reactive-nonmetal","uses":"Pupuk, korek api, deterjen."},
+            {"atomicNumber":16,"symbol":"S","name":"Belerang","atomicMass":32.06,"group":16,"period":3,"category":"reactive-nonmetal","uses":"Produksi asam sulfat, bubuk mesiu."},
+            {"atomicNumber":17,"symbol":"Cl","name":"Klorin","atomicMass":35.45,"group":17,"period":3,"category":"reactive-nonmetal","uses":"Disinfektan air, pemutih, PVC."},
+            {"atomicNumber":18,"symbol":"Ar","name":"Argon","atomicMass":39.948,"group":18,"period":3,"category":"noble-gas","uses":"Gas pengisi bola lampu, las."},
+            {"atomicNumber":19,"symbol":"K","name":"Kalium","atomicMass":39.098,"group":1,"period":4,"category":"alkali-metal","uses":"Pupuk, fungsi sel saraf."},
+            {"atomicNumber":20,"symbol":"Ca","name":"Kalsium","atomicMass":40.078,"group":2,"period":4,"category":"alkaline-earth-metal","uses":"Pembentukan tulang dan gigi, semen."},
+            {"atomicNumber":21,"symbol":"Sc","name":"Skandium","atomicMass":44.956,"group":3,"period":4,"category":"transition-metal","uses":"Paduan aluminium untuk peralatan olahraga."},
+            {"atomicNumber":22,"symbol":"Ti","name":"Titanium","atomicMass":47.867,"group":4,"period":4,"category":"transition-metal","uses":"Implan medis, cat putih, komponen pesawat."},
+            {"atomicNumber":23,"symbol":"V","name":"Vanadium","atomicMass":50.942,"group":5,"period":4,"category":"transition-metal","uses":"Paduan baja, katalis."},
+            {"atomicNumber":24,"symbol":"Cr","name":"Kromium","atomicMass":51.996,"group":6,"period":4,"category":"transition-metal","uses":"Pelapisan logam (chrome), stainless steel."},
+            {"atomicNumber":25,"symbol":"Mn","name":"Mangan","atomicMass":54.938,"group":7,"period":4,"category":"transition-metal","uses":"Produksi baja, baterai."},
+            {"atomicNumber":26,"symbol":"Fe","name":"Besi","atomicMass":55.845,"group":8,"period":4,"category":"transition-metal","uses":"Bahan utama baja, konstruksi."},
+            {"atomicNumber":27,"symbol":"Co","name":"Kobalt","atomicMass":58.933,"group":9,"period":4,"category":"transition-metal","uses":"Magnet, paduan logam, pigmen biru."},
+            {"atomicNumber":28,"symbol":"Ni","name":"Nikel","atomicMass":58.693,"group":10,"period":4,"category":"transition-metal","uses":"Stainless steel, baterai, koin."},
+            {"atomicNumber":29,"symbol":"Cu","name":"Tembaga","atomicMass":63.546,"group":11,"period":4,"category":"transition-metal","uses":"Kabel listrik, pipa air."},
+            {"atomicNumber":30,"symbol":"Zn","name":"Seng","atomicMass":65.38,"group":12,"period":4,"category":"transition-metal","uses":"Melapisi baja (galvanisasi), baterai."},
+            {"atomicNumber":31,"symbol":"Ga","name":"Galium","atomicMass":69.723,"group":13,"period":4,"category":"post-transition-metal","uses":"Semikonduktor, LED."},
+            {"atomicNumber":32,"symbol":"Ge","name":"Germanium","atomicMass":72.63,"group":14,"period":4,"category":"metalloid","uses":"Serat optik, lensa inframerah."},
+            {"atomicNumber":33,"symbol":"As","name":"Arsen","atomicMass":74.922,"group":15,"period":4,"category":"metalloid","uses":"Pestisida (dulu), semikonduktor."},
+            {"atomicNumber":34,"symbol":"Se","name":"Selenium","atomicMass":78.971,"group":16,"period":4,"category":"reactive-nonmetal","uses":"Fotosel, sampo anti-ketombe."},
+            {"atomicNumber":35,"symbol":"Br","name":"Bromin","atomicMass":79.904,"group":17,"period":4,"category":"reactive-nonmetal","uses":"Pemadam api, bahan kimia fotografi."},
+            {"atomicNumber":36,"symbol":"Kr","name":"Kripton","atomicMass":83.798,"group":18,"period":4,"category":"noble-gas","uses":"Lampu kilat, laser."},
+            {"atomicNumber":37,"symbol":"Rb","name":"Rubidium","atomicMass":85.468,"group":1,"period":5,"category":"alkali-metal","uses":"Jam atom, kembang api."},
+            {"atomicNumber":38,"symbol":"Sr","name":"Stronsium","atomicMass":87.62,"group":2,"period":5,"category":"alkaline-earth-metal","uses":"Kembang api (warna merah), kaca TV tabung."},
+            {"atomicNumber":39,"symbol":"Y","name":"Itrium","atomicMass":88.906,"group":3,"period":5,"category":"transition-metal","uses":"Layar TV, superkonduktor."},
+            {"atomicNumber":40,"symbol":"Zr","name":"Zirkonium","atomicMass":91.224,"group":4,"period":5,"category":"transition-metal","uses":"Reaktor nuklir, keramik tahan panas."},
+            {"atomicNumber":41,"symbol":"Nb","name":"Niobium","atomicMass":92.906,"group":5,"period":5,"category":"transition-metal","uses":"Paduan baja super, magnet superkonduktor."},
+            {"atomicNumber":42,"symbol":"Mo","name":"Molibdenum","atomicMass":95.96,"group":6,"period":5,"category":"transition-metal","uses":"Paduan baja, katalis, pelumas."},
+            {"atomicNumber":43,"symbol":"Tc","name":"Teknesium","atomicMass":98,"group":7,"period":5,"category":"transition-metal","uses":"Pencitraan medis (radioaktif)."},
+            {"atomicNumber":44,"symbol":"Ru","name":"Rutenium","atomicMass":101.07,"group":8,"period":5,"category":"transition-metal","uses":"Katalis, kontak listrik."},
+            {"atomicNumber":45,"symbol":"Rh","name":"Rodium","atomicMass":102.91,"group":9,"period":5,"category":"transition-metal","uses":"Katalis konverter mobil, perhiasan."},
+            {"atomicNumber":46,"symbol":"Pd","name":"Paladium","atomicMass":106.42,"group":10,"period":5,"category":"transition-metal","uses":"Katalis konverter mobil, perhiasan."},
+            {"atomicNumber":47,"symbol":"Ag","name":"Perak","atomicMass":107.87,"group":11,"period":5,"category":"transition-metal","uses":"Perhiasan, peralatan makan, fotografi."},
+            {"atomicNumber":48,"symbol":"Cd","name":"Kadmium","atomicMass":112.41,"group":12,"period":5,"category":"transition-metal","uses":"Baterai isi ulang, pelapisan anti-karat."},
+            {"atomicNumber":49,"symbol":"In","name":"Indium","atomicMass":114.82,"group":13,"period":5,"category":"post-transition-metal","uses":"Layar sentuh (ITO), paduan logam."},
+            {"atomicNumber":50,"symbol":"Sn","name":"Timah","atomicMass":118.71,"group":14,"period":5,"category":"post-transition-metal","uses":"Solder, pelapisan kaleng makanan."},
+            {"atomicNumber":51,"symbol":"Sb","name":"Antimon","atomicMass":121.76,"group":15,"period":5,"category":"metalloid","uses":"Bahan tahan api, baterai."},
+            {"atomicNumber":52,"symbol":"Te","name":"Telurium","atomicMass":127.6,"group":16,"period":5,"category":"metalloid","uses":"Paduan logam, semikonduktor."},
+            {"atomicNumber":53,"symbol":"I","name":"Iodin","atomicMass":126.9,"group":17,"period":5,"category":"reactive-nonmetal","uses":"Antiseptik, suplemen garam."},
+            {"atomicNumber":54,"symbol":"Xe","name":"Xenon","atomicMass":131.29,"group":18,"period":5,"category":"noble-gas","uses":"Lampu intensitas tinggi, anestesi."},
+            {"atomicNumber":55,"symbol":"Cs","name":"Sesium","atomicMass":132.91,"group":1,"period":6,"category":"alkali-metal","uses":"Jam atom presisi tinggi."},
+            {"atomicNumber":56,"symbol":"Ba","name":"Barium","atomicMass":137.33,"group":2,"period":6,"category":"alkaline-earth-metal","uses":"Cairan kontras sinar-X, kembang api."},
+            {"atomicNumber":57,"symbol":"La","name":"Lantanum","atomicMass":138.91,"group":-1,"period":6,"category":"lanthanide","uses":"Lensa kamera, batu api."},
+            {"atomicNumber":58,"symbol":"Ce","name":"Serium","atomicMass":140.12,"group":-1,"period":6,"category":"lanthanide","uses":"Batu api, oven self-cleaning."},
+            {"atomicNumber":59,"symbol":"Pr","name":"Praseodimium","atomicMass":140.91,"group":-1,"period":6,"category":"lanthanide","uses":"Magnet, kacamata las."},
+            {"atomicNumber":60,"symbol":"Nd","name":"Neodimium","atomicMass":144.24,"group":-1,"period":6,"category":"lanthanide","uses":"Magnet super kuat (headphone, motor listrik)."},
+            {"atomicNumber":61,"symbol":"Pm","name":"Prometium","atomicMass":145,"group":-1,"period":6,"category":"lanthanide","uses":"Sumber cahaya jam berpendar (dulu)."},
+            {"atomicNumber":62,"symbol":"Sm","name":"Samarium","atomicMass":150.36,"group":-1,"period":6,"category":"lanthanide","uses":"Magnet, batang kendali reaktor nuklir."},
+            {"atomicNumber":63,"symbol":"Eu","name":"Europium","atomicMass":151.96,"group":-1,"period":6,"category":"lanthanide","uses":"Fosfor merah pada layar TV."},
+            {"atomicNumber":64,"symbol":"Gd","name":"Gadolinium","atomicMass":157.25,"group":-1,"period":6,"category":"lanthanide","uses":"Agen kontras MRI, reaktor nuklir."},
+            {"atomicNumber":65,"symbol":"Tb","name":"Terbium","atomicMass":158.93,"group":-1,"period":6,"category":"lanthanide","uses":"Fosfor hijau pada layar, lampu neon."},
+            {"atomicNumber":66,"symbol":"Dy","name":"Disprosium","atomicMass":162.5,"group":-1,"period":6,"category":"lanthanide","uses":"Magnet, hard disk komputer."},
+            {"atomicNumber":67,"symbol":"Ho","name":"Holmium","atomicMass":164.93,"group":-1,"period":6,"category":"lanthanide","uses":"Magnet, standar kalibrasi spektrofotometer."},
+            {"atomicNumber":68,"symbol":"Er","name":"Erbium","atomicMass":167.26,"group":-1,"period":6,"category":"lanthanide","uses":"Serat optik, laser."},
+            {"atomicNumber":69,"symbol":"Tm","name":"Tulium","atomicMass":168.93,"group":-1,"period":6,"category":"lanthanide","uses":"Mesin sinar-X portabel."},
+            {"atomicNumber":70,"symbol":"Yb","name":"Iterbium","atomicMass":173.05,"group":-1,"period":6,"category":"lanthanide","uses":"Laser inframerah, baja tahan karat."},
+            {"atomicNumber":71,"symbol":"Lu","name":"Lutetium","atomicMass":174.97,"group":-1,"period":6,"category":"lanthanide","uses":"Detektor PET scan, katalis."},
+            {"atomicNumber":72,"symbol":"Hf","name":"Hafnium","atomicMass":178.49,"group":4,"period":6,"category":"transition-metal","uses":"Batang kendali reaktor nuklir."},
+            {"atomicNumber":73,"symbol":"Ta","name":"Tantalum","atomicMass":180.95,"group":5,"period":6,"category":"transition-metal","uses":"Kapasitor elektronik, implan bedah."},
+            {"atomicNumber":74,"symbol":"W","name":"Tungsten","atomicMass":183.84,"group":6,"period":6,"category":"transition-metal","uses":"Filamen bola lampu, alat potong."},
+            {"atomicNumber":75,"symbol":"Re","name":"Renium","atomicMass":186.21,"group":7,"period":6,"category":"transition-metal","uses":"Mesin jet, filamen."},
+            {"atomicNumber":76,"symbol":"Os","name":"Osmium","atomicMass":190.23,"group":8,"period":6,"category":"transition-metal","uses":"Ujung pena, kontak listrik."},
+            {"atomicNumber":77,"symbol":"Ir","name":"Iridium","atomicMass":192.22,"group":9,"period":6,"category":"transition-metal","uses":"Busi, standar meter (dulu)."},
+            {"atomicNumber":78,"symbol":"Pt","name":"Platina","atomicMass":195.08,"group":10,"period":6,"category":"transition-metal","uses":"Perhiasan, katalis konverter mobil."},
+            {"atomicNumber":79,"symbol":"Au","name":"Emas","atomicMass":196.97,"group":11,"period":6,"category":"transition-metal","uses":"Perhiasan, investasi, elektronik."},
+            {"atomicNumber":80,"symbol":"Hg","name":"Raksa","atomicMass":200.59,"group":12,"period":6,"category":"transition-metal","uses":"Termometer (dulu), amalgam gigi."},
+            {"atomicNumber":81,"symbol":"Tl","name":"Talium","atomicMass":204.38,"group":13,"period":6,"category":"post-transition-metal","uses":"Racun tikus (dulu), detektor inframerah."},
+            {"atomicNumber":82,"symbol":"Pb","name":"Timbal","atomicMass":207.2,"group":14,"period":6,"category":"post-transition-metal","uses":"Baterai aki mobil, pelindung radiasi."},
+            {"atomicNumber":83,"symbol":"Bi","name":"Bismut","atomicMass":208.98,"group":15,"period":6,"category":"post-transition-metal","uses":"Obat maag, solder rendah leleh."},
+            {"atomicNumber":84,"symbol":"Po","name":"Polonium","atomicMass":209,"group":16,"period":6,"category":"post-transition-metal","uses":"Pemicu senjata nuklir, penghilang statis."},
+            {"atomicNumber":85,"symbol":"At","name":"Astatin","atomicMass":210,"group":17,"period":6,"category":"metalloid","uses":"Penelitian (sangat radioaktif)."},
+            {"atomicNumber":86,"symbol":"Rn","name":"Radon","atomicMass":222,"group":18,"period":6,"category":"noble-gas","uses":"Terapi kanker (dulu)."},
+            {"atomicNumber":87,"symbol":"Fr","name":"Fransium","atomicMass":223,"group":1,"period":7,"category":"alkali-metal","uses":"Penelitian (sangat langka)."},
+            {"atomicNumber":88,"symbol":"Ra","name":"Radium","atomicMass":226,"group":2,"period":7,"category":"alkaline-earth-metal","uses":"Cat berpendar (dulu)."},
+            {"atomicNumber":89,"symbol":"Ac","name":"Aktinium","atomicMass":227,"group":-1,"period":7,"category":"actinide","uses":"Sumber neutron."},
+            {"atomicNumber":90,"symbol":"Th","name":"Torium","atomicMass":232.04,"group":-1,"period":7,"category":"actinide","uses":"Mantel lampu gas, reaktor nuklir."},
+            {"atomicNumber":91,"symbol":"Pa","name":"Protaktinium","atomicMass":231.04,"group":-1,"period":7,"category":"actinide","uses":"Penelitian (sangat langka)."},
+            {"atomicNumber":92,"symbol":"U","name":"Uranium","atomicMass":238.03,"group":-1,"period":7,"category":"actinide","uses":"Bahan bakar reaktor nuklir, senjata."},
+            {"atomicNumber":93,"symbol":"Np","name":"Neptunium","atomicMass":237,"group":-1,"period":7,"category":"actinide","uses":"Detektor neutron."},
+            {"atomicNumber":94,"symbol":"Pu","name":"Plutonium","atomicMass":244,"group":-1,"period":7,"category":"actinide","uses":"Bahan bakar nuklir, senjata."},
+            {"atomicNumber":95,"symbol":"Am","name":"Amerisium","atomicMass":243,"group":-1,"period":7,"category":"actinide","uses":"Detektor asap."},
+            {"atomicNumber":96,"symbol":"Cm","name":"Curium","atomicMass":247,"group":-1,"period":7,"category":"actinide","uses":"Sumber tenaga untuk satelit."},
+            {"atomicNumber":97,"symbol":"Bk","name":"Berkelium","atomicMass":247,"group":-1,"period":7,"category":"actinide","uses":"Penelitian (hanya diproduksi sedikit)."},
+            {"atomicNumber":98,"symbol":"Cf","name":"Kalifornium","atomicMass":251,"group":-1,"period":7,"category":"actinide","uses":"Sumber neutron, pengobatan kanker."},
+            {"atomicNumber":99,"symbol":"Es","name":"Einsteinium","atomicMass":252,"group":-1,"period":7,"category":"actinide","uses":"Penelitian."},
+            {"atomicNumber":100,"symbol":"Fm","name":"Fermium","atomicMass":257,"group":-1,"period":7,"category":"actinide","uses":"Penelitian."},
+            {"atomicNumber":101,"symbol":"Md","name":"Mendelevium","atomicMass":258,"group":-1,"period":7,"category":"actinide","uses":"Penelitian."},
+            {"atomicNumber":102,"symbol":"No","name":"Nobelium","atomicMass":259,"group":-1,"period":7,"category":"actinide","uses":"Penelitian."},
+            {"atomicNumber":103,"symbol":"Lr","name":"Lawrensium","atomicMass":262,"group":-1,"period":7,"category":"actinide","uses":"Penelitian."},
+            {"atomicNumber":104,"symbol":"Rf","name":"Rutherfordium","atomicMass":267,"group":4,"period":7,"category":"transition-metal","uses":"Penelitian (sangat tidak stabil)."},
+            {"atomicNumber":105,"symbol":"Db","name":"Dubnium","atomicMass":268,"group":5,"period":7,"category":"transition-metal","uses":"Penelitian (sangat tidak stabil)."},
+            {"atomicNumber":106,"symbol":"Sg","name":"Seaborgium","atomicMass":271,"group":6,"period":7,"category":"transition-metal","uses":"Penelitian (sangat tidak stabil)."},
+            {"atomicNumber":107,"symbol":"Bh","name":"Bohrium","atomicMass":272,"group":7,"period":7,"category":"transition-metal","uses":"Penelitian (sangat tidak stabil)."},
+            {"atomicNumber":108,"symbol":"Hs","name":"Hassium","atomicMass":270,"group":8,"period":7,"category":"transition-metal","uses":"Penelitian (sangat tidak stabil)."},
+            {"atomicNumber":109,"symbol":"Mt","name":"Meitnerium","atomicMass":276,"group":9,"period":7,"category":"unknown","uses":"Penelitian (sangat tidak stabil)."},
+            {"atomicNumber":110,"symbol":"Ds","name":"Darmstadtium","atomicMass":281,"group":10,"period":7,"category":"unknown","uses":"Penelitian (sangat tidak stabil)."},
+            {"atomicNumber":111,"symbol":"Rg","name":"Roentgenium","atomicMass":280,"group":11,"period":7,"category":"unknown","uses":"Penelitian (sangat tidak stabil)."},
+            {"atomicNumber":112,"symbol":"Cn","name":"Kopernisium","atomicMass":285,"group":12,"period":7,"category":"transition-metal","uses":"Penelitian (sangat tidak stabil)."},
+            {"atomicNumber":113,"symbol":"Nh","name":"Nihonium","atomicMass":284,"group":13,"period":7,"category":"unknown","uses":"Penelitian (sangat tidak stabil)."},
+            {"atomicNumber":114,"symbol":"Fl","name":"Flerovium","atomicMass":289,"group":14,"period":7,"category":"post-transition-metal","uses":"Penelitian (sangat tidak stabil)."},
+            {"atomicNumber":115,"symbol":"Mc","name":"Moskovium","atomicMass":288,"group":15,"period":7,"category":"unknown","uses":"Penelitian (sangat tidak stabil)."},
+            {"atomicNumber":116,"symbol":"Lv","name":"Livermorium","atomicMass":293,"group":16,"period":7,"category":"unknown","uses":"Penelitian (sangat tidak stabil)."},
+            {"atomicNumber":117,"symbol":"Ts","name":"Tennessin","atomicMass":294,"group":17,"period":7,"category":"unknown","uses":"Penelitian (sangat tidak stabil)."},
+            {"atomicNumber":118,"symbol":"Og","name":"Oganesson","atomicMass":294,"group":18,"period":7,"category":"unknown","uses":"Penelitian (sangat tidak stabil)."}
+        ];
+        const quizQuestions = [
+            { question: "Unsur dengan simbol 'Na' adalah...", options: ["Nitrogen", "Natrium", "Nikel", "Neon"], answer: "Natrium" },
+            { question: "Apa nama unsur dengan nomor atom 1?", options: ["Hidrogen", "Helium", "Oksigen", "Karbon"], answer: "Hidrogen" },
+            { question: "Unsur yang paling melimpah di atmosfer bumi adalah...", options: ["Oksigen", "Karbon Dioksida", "Nitrogen", "Argon"], answer: "Nitrogen" },
+            { question: "Golongan 18 dalam tabel periodik dikenal sebagai...", options: ["Logam Alkali", "Halogen", "Gas Mulia", "Logam Transisi"], answer: "Gas Mulia" },
+            { question: "Simbol kimia untuk Emas adalah...", options: ["Ag", "Au", "Fe", "Pb"], answer: "Au" },
+            { question: "Unsur manakah yang merupakan komponen utama tulang dan gigi?", options: ["Kalium", "Natrium", "Besi", "Kalsium"], answer: "Kalsium" },
+            { question: "Unsur mana yang digunakan dalam chip komputer?", options: ["Aluminium", "Silikon", "Tembaga", "Seng"], answer: "Silikon" },
+            { question: "Mana unsur yang cair pada suhu kamar?", options: ["Bromin", "Raksa", "Keduanya benar", "Timbal"], answer: "Keduanya benar" },
+            { question: "Unsur yang sangat penting untuk pernapasan adalah...", options: ["Karbon", "Nitrogen", "Oksigen", "Hidrogen"], answer: "Oksigen" },
+            { question: "Kelompok unsur yang sangat reaktif dan berada di Golongan 1 adalah...", options: ["Logam Alkali Tanah", "Logam Alkali", "Gas Mulia", "Halogen"], answer: "Logam Alkali" },
+            { question: "Simbol 'Fe' mewakili unsur...", options: ["Fluorin", "Fosfor", "Besi", "Fransium"], answer: "Besi" },
+            { question: "Nomor atom suatu unsur menunjukkan jumlah...", options: ["Neutron", "Proton", "Elektron", "Nukleon"], answer: "Proton" },
+            { question: "Unsur manakah yang digunakan untuk mensterilkan air kolam renang?", options: ["Natrium", "Klorin", "Fluorin", "Iodin"], answer: "Klorin" },
+            { question: "Unsur yang digunakan dalam balon agar bisa terbang adalah...", options: ["Udara", "Oksigen", "Hidrogen", "Helium"], answer: "Helium" },
+            { question: "Mana di antara berikut yang merupakan metaloid?", options: ["Boron", "Karbon", "Aluminium", "Nitrogen"], answer: "Boron" },
+            { question: "Simbol kimia untuk Perak adalah...", options: ["Pb", "Pt", "Ag", "Au"], answer: "Ag" },
+            { question: "Unsur yang digunakan sebagai filamen dalam bola lampu pijar adalah...", options: ["Tembaga", "Tungsten", "Aluminium", "Platina"], answer: "Tungsten" },
+            { question: "Unsur radioaktif yang digunakan dalam detektor asap adalah...", options: ["Uranium", "Plutonium", "Amerisium", "Radium"], answer: "Amerisium" },
+            { question: "Unsur mana yang memberi warna merah pada kembang api?", options: ["Barium", "Stronsium", "Tembaga", "Natrium"], answer: "Stronsium" },
+            { question: "Golongan 17 dalam tabel periodik disebut...", options: ["Gas Mulia", "Halogen", "Kalkogen", "Logam Alkali"], answer: "Halogen" },
+            { question: "Unsur manakah yang berada di Golongan 2, Periode 3?", options: ["Berilium", "Kalsium", "Magnesium", "Natrium"], answer: "Magnesium" },
+            { question: "Manakah dari unsur berikut yang BUKAN logam transisi?", options: ["Besi", "Tembaga", "Aluminium", "Seng"], answer: "Aluminium" },
+            { question: "Unsur dengan 20 proton dan 20 neutron adalah...", options: ["Argon", "Kalium", "Skandium", "Kalsium"], answer: "Kalsium" },
+            { question: "Manakah dari berikut ini yang merupakan gas mulia di Periode 3?", options: ["Neon", "Argon", "Kripton", "Helium"], answer: "Argon" }
+        ];
+        
+        let leaderboardData = [];
+        let currentUsername = '';
+        let currentQuizQuestions = [];
+        let currentQuestionIndex = 0;
+        let score = 0;
+        let timer;
+        const TIME_LIMIT = 15;
+        let timeLeft = TIME_LIMIT;
+
+        // --- DOM ELEMENTS ---
+        const loginView = document.getElementById('login-view');
+        const studentView = document.getElementById('student-view');
+        const teacherView = document.getElementById('teacher-view');
+        const loginForm = document.getElementById('login-form');
+        const loginError = document.getElementById('login-error');
+
+        const studentMenu = document.getElementById('student-menu');
+        const periodicTableContainer = document.getElementById('periodic-table-container');
+        const quizContainer = document.getElementById('quiz-container');
+        const modal = document.getElementById('element-modal');
+        const timerBar = document.getElementById('timer-bar');
+        const timerDisplay = document.getElementById('timer-display');
+        const quizStartScreen = document.getElementById('quiz-start-screen');
+        const quizContent = document.getElementById('quiz-content');
+        const quizResult = document.getElementById('quiz-result');
+
+
+        // --- FUNGSI ---
+        function showMainView(viewId) {
+            loginView.classList.add('hidden-view');
+            studentView.classList.add('hidden-view');
+            teacherView.classList.add('hidden-view');
+            document.getElementById(viewId).classList.remove('hidden-view');
+        }
+
+        function showView(viewId) {
+            studentMenu.classList.add('hidden-view');
+            periodicTableContainer.classList.add('hidden-view');
+            quizContainer.classList.add('hidden-view');
+            document.getElementById(viewId).classList.remove('hidden-view');
+        }
+
+        function createPeriodicTable() {
+            const mainTable = document.getElementById('main-table');
+            const lanthanideSeries = document.getElementById('lanthanide-series');
+            const actinideSeries = document.getElementById('actinide-series');
+
+            mainTable.innerHTML = '';
+            lanthanideSeries.innerHTML = '';
+            actinideSeries.innerHTML = '';
+
+            periodicTableData.forEach(el => {
+                const elementDiv = document.createElement('div');
+                elementDiv.className = `element-card p-1 rounded-md cursor-pointer text-center flex flex-col justify-center ${el.category}`;
+                elementDiv.innerHTML = `
+                    <div class="text-[10px] sm:text-xs">${el.atomicNumber}</div>
+                    <div class="text-base sm:text-lg font-bold">${el.symbol}</div>
+                    <div class="text-[9px] sm:text-[10px] leading-tight">${el.name}</div>`;
+                elementDiv.addEventListener('click', () => showElementDetails(el));
+
+                if (el.category === 'lanthanide') {
+                    elementDiv.style.setProperty('--col', (el.atomicNumber - 56) + 3);
+                    elementDiv.style.setProperty('--row', 1);
+                    lanthanideSeries.appendChild(elementDiv);
+                } else if (el.category === 'actinide') {
+                    elementDiv.style.setProperty('--col', (el.atomicNumber - 88) + 3);
+                    elementDiv.style.setProperty('--row', 1);
+                    actinideSeries.appendChild(elementDiv);
+                } else {
+                    elementDiv.style.setProperty('--col', el.group);
+                    elementDiv.style.setProperty('--row', el.period);
+                    mainTable.appendChild(elementDiv);
+                }
+            });
+            
+            const lanPlaceholder = document.createElement('div');
+            lanPlaceholder.className = 'element-card p-1.5 rounded-md text-center flex flex-col justify-center items-center lanthanide bg-opacity-80';
+            lanPlaceholder.innerHTML = `<span class="text-xs">57-71</span><span class="font-bold text-sm">*</span>`;
+            lanPlaceholder.style.setProperty('--col', 3);
+            lanPlaceholder.style.setProperty('--row', 6);
+            mainTable.appendChild(lanPlaceholder);
+
+            const actPlaceholder = document.createElement('div');
+            actPlaceholder.className = 'element-card p-1.5 rounded-md text-center flex flex-col justify-center items-center actinide bg-opacity-80';
+            actPlaceholder.innerHTML = `<span class="text-xs">89-103</span><span class="font-bold text-sm">**</span>`;
+            actPlaceholder.style.setProperty('--col', 3);
+            actPlaceholder.style.setProperty('--row', 7);
+            mainTable.appendChild(actPlaceholder);
+        }
+        
+        function createLegend() {
+            const legendContainer = document.getElementById('periodic-table-legend');
+            legendContainer.innerHTML = '';
+            for (const category in elementCategories) {
+                const legendItem = document.createElement('div');
+                legendItem.className = 'flex items-center gap-2';
+                legendItem.innerHTML = `<div class="w-4 h-4 rounded ${category}"></div><span>${elementCategories[category]}</span>`;
+                legendContainer.appendChild(legendItem);
+            }
+        }
+
+        function showElementDetails(element) {
+            const modalContent = document.getElementById('modal-content');
+            modalContent.innerHTML = `
+                <div class="text-center mb-4">
+                    <div class="text-5xl font-bold ${element.category} w-24 h-24 mx-auto rounded-lg flex items-center justify-center mb-4">${element.symbol}</div>
+                    <h2 class="text-3xl font-bold">${element.name}</h2>
+                    <p class="text-gray-500">Nomor Atom: ${element.atomicNumber}</p>
+                </div>
+                <div class="text-sm space-y-2">
+                    <p><strong>Massa Atom:</strong> ${element.atomicMass}</p>
+                    <p><strong>Golongan:</strong> ${element.group > 0 ? element.group : 'N/A'}</p>
+                    <p><strong>Periode:</strong> ${element.period}</p>
+                    <p><strong>Kegunaan:</strong> ${element.uses}</p>
+                </div>`;
+            modal.style.display = 'flex';
+        }
+
+        function beginQuiz() {
+            quizStartScreen.classList.add('hidden-view');
+            quizContent.classList.remove('hidden-view');
+            quizResult.classList.add('hidden-view');
+
+            currentQuizQuestions = quizQuestions.sort(() => 0.5 - Math.random()).slice(0, 10);
+            currentQuestionIndex = 0;
+            score = 0;
+            displayQuestion();
+        }
+
+        function resetQuizView() {
+             quizStartScreen.classList.remove('hidden-view');
+             quizContent.classList.add('hidden-view');
+             quizResult.classList.add('hidden-view');
+        }
+
+        function startTimer() {
+            timeLeft = TIME_LIMIT;
+            timerDisplay.textContent = timeLeft;
+            timerBar.style.width = '100%';
+            timerBar.classList.remove('bg-red-500');
+            timerBar.classList.add('bg-cyan-600');
+
+            timer = setInterval(() => {
+                timeLeft--;
+                timerDisplay.textContent = timeLeft;
+                timerBar.style.width = `${(timeLeft / TIME_LIMIT) * 100}%`;
+
+                if (timeLeft < 5) {
+                    timerBar.classList.remove('bg-cyan-600');
+                    timerBar.classList.add('bg-rose-500');
+                }
+
+                if (timeLeft <= 0) {
+                    clearInterval(timer);
+                    timeUp();
+                }
+            }, 1000);
+        }
+
+        function timeUp() {
+            const correctAnswer = currentQuizQuestions[currentQuestionIndex].answer;
+            const allButtons = document.querySelectorAll('#options-container button');
+            allButtons.forEach(btn => {
+                btn.disabled = true;
+                if (btn.textContent === correctAnswer) {
+                    btn.classList.remove('bg-gray-100', 'hover:bg-cyan-100');
+                    btn.classList.add('bg-emerald-500', 'text-white');
+                }
+            });
+            
+            setTimeout(nextQuestion, 1200);
+        }
+
+        function nextQuestion() {
+            currentQuestionIndex++;
+            if (currentQuestionIndex < currentQuizQuestions.length) {
+                displayQuestion();
+            } else {
+                finishQuiz();
+            }
+        }
+
+        function displayQuestion() {
+            clearInterval(timer); 
+            const q = currentQuizQuestions[currentQuestionIndex];
+            document.getElementById('question-number').textContent = currentQuestionIndex + 1;
+            document.getElementById('question-text').textContent = q.question;
+            const optionsContainer = document.getElementById('options-container');
+            optionsContainer.innerHTML = '';
+            q.options.forEach(option => {
+                const button = document.createElement('button');
+                button.textContent = option;
+                button.className = 'w-full text-left p-4 bg-gray-100 rounded-lg hover:bg-cyan-100 transition';
+                button.onclick = () => selectAnswer(option, button);
+                optionsContainer.appendChild(button);
+            });
+            startTimer();
+        }
+
+        function selectAnswer(selectedOption, button) {
+            clearInterval(timer);
+            const correctAnswer = currentQuizQuestions[currentQuestionIndex].answer;
+            const allButtons = document.querySelectorAll('#options-container button');
+            allButtons.forEach(btn => {
+                btn.disabled = true;
+                if (btn.textContent === correctAnswer) {
+                    btn.classList.remove('bg-gray-100', 'hover:bg-cyan-100');
+                    btn.classList.add('bg-emerald-500', 'text-white');
+                }
+            });
+
+            if (selectedOption === correctAnswer) {
+                score++;
+            } else {
+                button.classList.remove('bg-gray-100', 'hover:bg-cyan-100');
+                button.classList.add('bg-rose-500', 'text-white');
+            }
+
+            setTimeout(nextQuestion, 1200);
+        }
+
+        function finishQuiz() {
+            clearInterval(timer);
+            const finalScore = (score / currentQuizQuestions.length) * 100;
+            
+            const existingEntry = leaderboardData.find(entry => entry.name === currentUsername);
+            if (existingEntry) {
+                if (finalScore > existingEntry.score) {
+                    existingEntry.score = finalScore;
+                }
+            } else {
+                leaderboardData.push({ name: currentUsername, score: finalScore });
+            }
+
+            quizContent.classList.add('hidden-view');
+            quizResult.classList.remove('hidden-view');
+            document.getElementById('quiz-result-details').textContent = `Anda menjawab benar ${score} dari ${currentQuizQuestions.length} soal.`;
+            document.getElementById('final-score').textContent = finalScore.toFixed(0);
+        }
+
+        function displayLeaderboard() {
+            const leaderboardBody = document.getElementById('leaderboard-body');
+            leaderboardBody.innerHTML = '';
+
+            if (leaderboardData.length === 0) {
+                 leaderboardBody.innerHTML = `<tr><td colspan="3" class="text-center p-4 text-gray-500">Belum ada data skor.</td></tr>`;
+                 return;
+            }
+
+            leaderboardData.sort((a, b) => b.score - a.score);
+            leaderboardData.forEach((entry, index) => {
+                const row = document.createElement('tr');
+                row.className = 'border-b';
+                row.innerHTML = `
+                    <td class="p-4">${index + 1}</td>
+                    <td class="p-4">${entry.name}</td>
+                    <td class="p-4 font-semibold">${entry.score.toFixed(0)}</td>`;
+                leaderboardBody.appendChild(row);
+            });
+        }
+
+        // --- EVENT LISTENERS ---
+        loginForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+            const role = document.getElementById('role').value;
+
+            if (password === '123' && username.trim() !== '') {
+                currentUsername = username;
+                loginError.textContent = '';
+                if (role === 'student') {
+                    document.getElementById('student-name').textContent = username;
+                    showMainView('student-view');
+                    showView('student-menu');
+                } else {
+                    displayLeaderboard();
+                    showMainView('teacher-view');
+                }
+            } else {
+                loginError.textContent = 'Nama atau password salah. (Password: 123)';
+            }
+        });
+
+        document.getElementById('close-modal').addEventListener('click', () => {
+            modal.style.display = 'none';
+        });
+
+        function logout() {
+            currentUsername = '';
+            document.getElementById('username').value = '';
+            document.getElementById('password').value = '';
+            clearInterval(timer);
+            resetQuizView();
+            showMainView('login-view');
+        }
+
+        document.getElementById('logout-student').addEventListener('click', logout);
+        document.getElementById('logout-teacher').addEventListener('click', logout);
+
+        // --- Inisialisasi Aplikasi ---
+        createPeriodicTable();
+        createLegend();
+    </script>
+</body>
+</html>
+
